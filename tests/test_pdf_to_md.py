@@ -501,11 +501,13 @@ def crash_on_bad_pdf(job):
     return convert_safely(job)
 
 
-def test_crashed_process_is_reported(folders, capsys, monkeypatch):
+@pytest.mark.parametrize("workers", ["1", "2"])
+def test_crash_affects_only_the_pdf_that_caused_it(folders, capsys, monkeypatch, workers):
     monkeypatch.setattr(cli, "convert_safely", crash_on_bad_pdf)
-    for name in ("bad", "good"):
+    for name in ("bad", "good 1", "good 2", "good 3"):
         deck().save(folders[0] / f"{name}.pdf")
-    assert run(folders, "--jobs", "2") == 1
+    assert run(folders, "--jobs", workers) == 1
     output = capsys.readouterr()
-    assert "FAIL  bad.pdf: not converted" in output.err
-    assert "failed" in output.out  # the summary is still printed
+    assert output.err == "FAIL  bad.pdf: the conversion process crashed\n"
+    assert "3 converted, 0 skipped, 1 failed" in output.out
+    assert len(list(folders[1].glob("*.md"))) == 3

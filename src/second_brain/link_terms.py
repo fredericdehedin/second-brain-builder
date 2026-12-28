@@ -161,7 +161,7 @@ def parse_glossary(data: dict[str, Any]) -> tuple[Glossary, list[str]]:
     errors: list[str] = []
     if unknown := sorted(set(data) - {"sources", "link"}):
         errors.append(f"unknown setting: {', '.join(unknown)}")
-    if "link" not in data:  # going on would remove all Related Readings
+    if not data.get("link"):  # going on would remove all Related Readings
         errors.append("link: add at least one [[link]] entry")
     sources = data.get("sources")
     if not is_text_list(sources):

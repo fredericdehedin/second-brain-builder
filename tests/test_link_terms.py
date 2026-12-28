@@ -215,6 +215,7 @@ def test_duplicate_note_names_are_an_error(vault, capsys):
         ('sources = ["Deck"]\n[link]\nphrases = ["tactic"]\ntarget = "Target"', "[[link]]"),
         ('sources = ["Deck"]\n[[links]]\nphrases = ["tactic"]', "unknown setting: links"),
         ('sources = ["Deck"]', "link: add at least one"),
+        ('sources = ["Deck"]\nlink = []', "link: add at least one"),
         ('sources = ["Deck"]\nlink = ["tactic"]', "link 1: must be"),
         ('sources = ["Deck"]\n[[link]]\nphrases = "tactic"', "link 1: phrases"),
         ('sources = "Deck"', "sources: must be a list"),
@@ -226,11 +227,16 @@ def test_malformed_glossary_is_explained(vault, capsys, glossary, message):
     assert message in capsys.readouterr().err
 
 
-def test_misspelled_link_section_keeps_the_readings(vault):
+@pytest.mark.parametrize(
+    "glossary",
+    [GLOSSARY.replace("[[link]]", "[[links]]"), 'sources = ["Deck", "Target"]\nlink = []'],
+    ids=["misspelled", "empty"],
+)
+def test_glossary_without_entries_keeps_the_readings(vault, glossary):
     run(vault, GLOSSARY, "--write")
     before = contents(vault)
     assert b"[[Book#^page-7]]" in before["Target.md"]
-    assert run(vault, GLOSSARY.replace("[[link]]", "[[links]]"), "--write") == 1
+    assert run(vault, glossary, "--write") == 1
     assert contents(vault) == before
 
 

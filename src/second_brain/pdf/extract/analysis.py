@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 from urllib.parse import quote
 
-from second_brain.pdf.inline import collapse
-from second_brain.pdf.model import Line, Page, PageLink
-from second_brain.pdf.profile import Profile
+from second_brain.pdf.core.inline import collapse
+from second_brain.pdf.core.model import Line, Page, PageLink
+from second_brain.pdf.core.profile import Profile
 
 DEFAULT_BODY_SIZE = 10
 MIN_HEADING_RATIO = 1.15  # relative to the body text

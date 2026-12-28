@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 from typing import TypeAlias
 
-from second_brain.pdf.model import Item, Line
+from second_brain.pdf.core.model import Item, Line
 
 COLUMN_GAP = 0.012  # share of the page width
 ROW_GAP = 0.008  # share of the page width

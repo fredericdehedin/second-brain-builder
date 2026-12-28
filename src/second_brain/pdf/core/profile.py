@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import pymupdf
 
-from second_brain.pdf.model import Draft, Line
+from second_brain.pdf.core.model import Draft, Line
 
 AVERAGE_CHAR_WIDTH = 0.55  # share of the font size
 

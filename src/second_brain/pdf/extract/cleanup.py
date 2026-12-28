@@ -7,9 +7,9 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
-from second_brain.pdf.geometry import in_footer, in_margin
-from second_brain.pdf.model import Line, Page, PlacedImage
-from second_brain.pdf.profile import Profile
+from second_brain.pdf.core.geometry import in_footer, in_margin
+from second_brain.pdf.core.model import Line, Page, PlacedImage
+from second_brain.pdf.core.profile import Profile
 
 MIN_REPEATS = 3
 IMAGE_REPEAT_SHARE = 0.25  # share of the pages

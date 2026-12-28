@@ -13,14 +13,14 @@ from pathlib import Path
 import pymupdf
 
 from second_brain.config import ASSETS_DIR_NAME, FIGURE_SCALE
-from second_brain.pdf.analysis import Context, analyse
-from second_brain.pdf.blocks import build_blocks
-from second_brain.pdf.cleanup import remove_repeated
-from second_brain.pdf.layout import layout_page
-from second_brain.pdf.markdown import render_markdown
-from second_brain.pdf.model import Block, PageLayout, Report
-from second_brain.pdf.profile import detect_profile
-from second_brain.pdf.reader import read_pages
+from second_brain.pdf.core.model import Block, PageLayout, Report
+from second_brain.pdf.core.profile import detect_profile
+from second_brain.pdf.extract.analysis import Context, analyse
+from second_brain.pdf.extract.cleanup import remove_repeated
+from second_brain.pdf.extract.reader import read_pages
+from second_brain.pdf.layout.page_layout import layout_page
+from second_brain.pdf.render.blocks import build_blocks
+from second_brain.pdf.render.markdown import render_markdown
 
 
 def convert_pdf(pdf: Path, note: Path) -> Report:

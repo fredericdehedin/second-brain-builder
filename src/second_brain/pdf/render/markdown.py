@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from second_brain.pdf.blocks import join_page_breaks, keep_lists_together
-from second_brain.pdf.model import Block
-from second_brain.pdf.profile import Profile
+from second_brain.pdf.core.model import Block
+from second_brain.pdf.core.profile import Profile
+from second_brain.pdf.render.blocks import join_page_breaks, keep_lists_together
 
 
 def render_markdown(blocks: list[Block], title: str, profile: Profile, anchors: set[int]) -> str:

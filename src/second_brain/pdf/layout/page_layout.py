@@ -8,11 +8,9 @@ from itertools import count
 
 import pymupdf
 
-from second_brain.pdf.analysis import Context
-from second_brain.pdf.figures import find_figures
-from second_brain.pdf.geometry import contains_center, overlaps
-from second_brain.pdf.inline import link_target
-from second_brain.pdf.model import (
+from second_brain.pdf.core.geometry import contains_center, overlaps
+from second_brain.pdf.core.inline import link_target
+from second_brain.pdf.core.model import (
     ExternalLink,
     Figure,
     Item,
@@ -22,8 +20,10 @@ from second_brain.pdf.model import (
     PageLayout,
     Table,
 )
-from second_brain.pdf.reading_order import reading_order
-from second_brain.pdf.tables import TableDetectionError, find_tables
+from second_brain.pdf.extract.analysis import Context
+from second_brain.pdf.layout.figures import find_figures
+from second_brain.pdf.layout.reading_order import reading_order
+from second_brain.pdf.layout.tables import TableDetectionError, find_tables
 
 
 def layout_page(source: pymupdf.Page, page: Page, context: Context) -> PageLayout:

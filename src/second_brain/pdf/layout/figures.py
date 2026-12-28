@@ -6,9 +6,9 @@ import re
 from dataclasses import dataclass, replace
 from itertools import combinations
 
-from second_brain.pdf.geometry import bounds, contains_center, overlaps
-from second_brain.pdf.model import Drawing, Figure, Line, Page, Rect
-from second_brain.pdf.profile import Profile
+from second_brain.pdf.core.geometry import bounds, contains_center, overlaps
+from second_brain.pdf.core.model import Drawing, Figure, Line, Page, Rect
+from second_brain.pdf.core.profile import Profile
 
 BACKGROUND_SHARE = 0.85  # larger shapes are the background of the page
 RULER_SHARE = 0.8  # wider horizontal lines are rulers

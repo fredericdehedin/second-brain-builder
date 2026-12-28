@@ -8,9 +8,8 @@ from collections.abc import Iterable
 from dataclasses import replace
 from urllib.parse import quote
 
-from second_brain.pdf.analysis import Context, OutlineKey, normalize
-from second_brain.pdf.geometry import vertical_overlap
-from second_brain.pdf.inline import (
+from second_brain.pdf.core.geometry import vertical_overlap
+from second_brain.pdf.core.inline import (
     bare_link,
     collapse,
     escape,
@@ -18,7 +17,7 @@ from second_brain.pdf.inline import (
     line_runs,
     render_runs,
 )
-from second_brain.pdf.model import (
+from second_brain.pdf.core.model import (
     Block,
     BlockKind,
     Draft,
@@ -30,7 +29,8 @@ from second_brain.pdf.model import (
     Run,
     Table,
 )
-from second_brain.pdf.profile import Column, Join
+from second_brain.pdf.core.profile import Column, Join
+from second_brain.pdf.extract.analysis import Context, OutlineKey, normalize
 
 LINE_PITCH = 1.75  # a larger distance starts a new paragraph, relative to the font size
 MAX_HEADING_LENGTH = 160

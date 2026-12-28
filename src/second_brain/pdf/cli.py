@@ -23,7 +23,7 @@ from pathlib import Path
 import pymupdf
 
 from second_brain.config import PARALLEL_JOBS, SOURCE_DIR, VAULT_DIR
-from second_brain.pdf.model import Report
+from second_brain.pdf.core.model import Report
 from second_brain.pdf.pipeline import convert_pdf
 
 

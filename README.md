@@ -4,6 +4,10 @@ Turn your course PDFs into a second brain: one searchable Obsidian vault with li
 
 It works for any course. No course material is included, so bring your own PDFs.
 
+![Obsidian graph view: slide decks form a dense network of links, surrounded by readings](docs/graph-view.png)
+
+*A finished vault in the Obsidian graph view: each dot is a note, each line a link.*
+
 | I want to... | Go to |
 | --- | --- |
 | Read and search the notes | [Use the notes](#use-the-notes) |

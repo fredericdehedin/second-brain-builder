@@ -1,14 +1,9 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.11"
-# dependencies = []
-# ///
 """Link glossary terms in the slide decks to the notes that explain them.
 
 Usage:
-    uv run scripts/link_terms.py                     # preview, changes nothing
-    uv run scripts/link_terms.py --only A13-Tactics  # only matching decks
-    uv run scripts/link_terms.py --write             # change the notes
+    uv run link-terms                     # preview, changes nothing
+    uv run link-terms --only A13-Tactics  # only matching decks
+    uv run link-terms --write             # change the notes
 
 The terms, their targets and the decks to change are listed in GLOSSARY_FILE.
 Only the first occurrence of a term in a deck is linked. Running the script
@@ -23,15 +18,13 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, NamedTuple, TypeAlias, TypeGuard
+
+from second_brain.config import GLOSSARY_FILE, VAULT_DIR
 
 # --------------------------------------------------------------------------
 # Configuration
 # --------------------------------------------------------------------------
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CONTENT_DIR = PROJECT_ROOT / "private"  # separate repository, ignored by Git here
-VAULT_DIR = CONTENT_DIR / "my-second-brain"
-GLOSSARY_FILE = CONTENT_DIR / "link_terms.toml"
 
 READINGS_HEADING = "Related Readings"
 BLOCK_START = "%% link_terms:start %%"
@@ -41,9 +34,7 @@ BLOCK_END = "%% link_terms:end %%"
 # Patterns
 # --------------------------------------------------------------------------
 
-BLOCK = re.compile(
-    r"\n*" + re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n*", re.S
-)
+BLOCK = re.compile(r"\n*" + re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n*", re.S)
 FRONTMATTER = re.compile(r"\A---\n.*?\n---(?:\n|\Z)", re.S)
 FENCE = re.compile(r"^\s*(?:>\s*)*(`{3,}|~{3,})(.*)$")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
@@ -88,7 +79,19 @@ class Entry:
 @dataclass
 class Glossary:
     sources: list[str]
-    entries: list[Entry]
+    labelled: dict[str, Entry]  # the label names the entry in error messages
+
+    @property
+    def entries(self) -> list[Entry]:
+        return list(self.labelled.values())
+
+
+class Anchors(NamedTuple):
+    headings: set[str]
+    blocks: set[str]
+
+
+Notes: TypeAlias = dict[str, list[Path]]  # name -> files with this name
 
 
 @dataclass
@@ -103,8 +106,8 @@ class Change:
 # --------------------------------------------------------------------------
 
 
-def find_notes(vault: Path) -> dict[str, list[Path]]:
-    notes: dict[str, list[Path]] = {}
+def find_notes(vault: Path) -> Notes:
+    notes: Notes = {}
     for path in sorted(vault.rglob("*.md")):
         if not any(part.startswith(".") for part in path.relative_to(vault).parts[:-1]):
             notes.setdefault(path.stem, []).append(path)
@@ -122,92 +125,125 @@ def normalize_heading(text: str) -> str:
     return " ".join(re.sub(r"[#|^:\\\[\]]", " ", text).split()).casefold()
 
 
-def find_anchors(text: str) -> tuple[set[str], set[str]]:
+def find_anchors(text: str) -> Anchors:
     """Return the headings and block IDs of a note."""
-    headings, blocks = set(), set()
+    anchors = Anchors(set(), set())
     lines = text.splitlines()
-    for line, is_code in zip(lines, code_lines(lines)):
+    for line, is_code in zip(lines, code_lines(lines), strict=True):
         if is_code:
             continue
         if match := HEADING.match(line):
-            headings.add(normalize_heading(match[1]))
+            anchors.headings.add(normalize_heading(match[1]))
         if match := BLOCK_ID.search(line):
-            blocks.add(match[1])
-    return headings, blocks
+            anchors.blocks.add(match[1])
+    return anchors
 
 
-def load_glossary(path: Path, notes: dict[str, list[Path]]) -> Glossary:
+def load_glossary(path: Path, notes: Notes) -> Glossary:
     """Read the glossary and check it completely before anything is changed."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise GlossaryError(f"Glossary not found: {path}") from None
+    except UnicodeDecodeError as error:
+        raise GlossaryError(f"{path.name} is not saved as UTF-8: {error}") from None
     except tomllib.TOMLDecodeError as error:
         raise GlossaryError(f"{path.name} is not valid TOML: {error}") from None
+    glossary, errors = parse_glossary(data)
+    errors += find_duplicate_phrases(glossary) + find_broken_links(glossary, notes)
+    if errors:
+        raise GlossaryError("\n".join(errors))
+    return glossary
 
+
+def parse_glossary(data: dict[str, Any]) -> tuple[Glossary, list[str]]:
+    """Return the usable part of the glossary and the mistakes in its format."""
     errors: list[str] = []
-    anchors: dict[str, tuple[set[str], set[str]]] = {}
-
-    def check(link: str, label: str) -> None:
-        name, _, anchor = link.partition("#")
-        found = notes.get(name, [])
-        if len(found) != 1:
-            problem = "note not found" if not found else "several notes have this name"
-            errors.append(f"{label}: {problem}: {name}")
-            return
-        if "|" in link or "]" in link:
-            errors.append(f"{label}: '|' and ']' are not allowed: {link}")
-            return
-        if not anchor:
-            return
-        if name not in anchors:
-            anchors[name] = find_anchors(read_note(found[0]))
-        headings, blocks = anchors[name]
-        if anchor.startswith("^"):
-            if anchor[1:] not in blocks:
-                errors.append(f"{label}: block ID not found: {link}")
-        elif normalize_heading(anchor) not in headings:
-            errors.append(f"{label}: heading not found: {link}")
-
-    def is_text_list(value: object) -> bool:
-        return isinstance(value, list) and all(
-            isinstance(item, str) and item.strip() for item in value
-        )
-
-    sources = data.get("sources", [])
-    if not is_text_list(sources) or not sources:
+    if unknown := sorted(set(data) - {"sources", "link"}):
+        errors.append(f"unknown setting: {', '.join(unknown)}")
+    if not data.get("link"):  # going on would remove all Related Readings
+        errors.append("link: add at least one [[link]] entry")
+    sources = data.get("sources")
+    if not is_text_list(sources):
         errors.append("sources: must be a list of note names")
         sources = []
-    for source in sources:
-        check(source, "sources")
+    items = data.get("link", [])
+    if not isinstance(items, list):
+        errors.append("link: write [[link]] with double brackets above each entry")
+        items = []
+    labelled: dict[str, Entry] = {}
+    for number, item in enumerate(items, 1):
+        try:
+            label, entry = parse_entry(number, item)
+        except GlossaryError as error:
+            errors.append(str(error))
+        else:
+            labelled[label] = entry
+    return Glossary(sources, labelled), errors
 
-    entries: list[Entry] = []
+
+def parse_entry(number: int, item: object) -> tuple[str, Entry]:
+    label = f"link {number}"
+    if not isinstance(item, dict):
+        raise GlossaryError(f"{label}: must be a [[link]] section")
+    phrases, target, see_also = item.get("phrases"), item.get("target"), item.get("see_also", [])
+    if not is_text_list(phrases):
+        raise GlossaryError(f"{label}: phrases must be a list of texts")
+    label += f" ({phrases[0]})"
+    if unknown := sorted(set(item) - {"phrases", "target", "see_also"}):
+        raise GlossaryError(f"{label}: unknown setting: {', '.join(unknown)}")
+    if not isinstance(target, str) or not (see_also == [] or is_text_list(see_also)):
+        raise GlossaryError(f"{label}: target must be a text, see_also a list of texts")
+    return label, Entry(phrases, target, see_also)
+
+
+def is_text_list(value: object) -> TypeGuard[list[str]]:
+    """True for a list with at least one text and nothing else."""
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(isinstance(item, str) and item.strip() for item in value)
+    )
+
+
+def find_duplicate_phrases(glossary: Glossary) -> list[str]:
+    errors = []
     seen: set[str] = set()
-    for number, item in enumerate(data.get("link", []), 1):
-        phrases = item.get("phrases")
-        target = item.get("target")
-        see_also = item.get("see_also", [])
-        if not is_text_list(phrases) or not phrases:
-            errors.append(f"link {number}: phrases must be a list of texts")
-            continue
-        label = f"link {number} ({phrases[0]})"
-        if unknown := sorted(set(item) - {"phrases", "target", "see_also"}):
-            errors.append(f"{label}: unknown setting: {', '.join(unknown)}")
-        if not isinstance(target, str) or not is_text_list(see_also):
-            errors.append(f"{label}: target must be a text, see_also a list of texts")
-            continue
-        for phrase in phrases:
+    for label, entry in glossary.labelled.items():
+        for phrase in entry.phrases:
             if phrase.casefold() in seen:
                 errors.append(f"{label}: phrase is defined twice: {phrase}")
             seen.add(phrase.casefold())
-        check(target, label)
-        for link in see_also:
-            check(link, label)
-        entries.append(Entry(phrases, target, see_also))
+    return errors
 
-    if errors:
-        raise GlossaryError("\n".join(errors))
-    return Glossary(sources, entries)
+
+def find_broken_links(glossary: Glossary, notes: Notes) -> list[str]:
+    links = [("sources", source) for source in glossary.sources]
+    for label, entry in glossary.labelled.items():
+        links += [(label, link) for link in [entry.target, *entry.see_also]]
+    anchors: dict[str, Anchors] = {}  # every note is read only once
+    problems = [(label, find_link_problem(link, notes, anchors)) for label, link in links]
+    return [f"{label}: {problem}" for label, problem in problems if problem]
+
+
+def find_link_problem(link: str, notes: Notes, anchors: dict[str, Anchors]) -> str | None:
+    name, _, anchor = link.partition("#")
+    found = notes.get(name, [])
+    if not found:
+        return f"note not found: {name}"
+    if len(found) > 1:
+        return f"several notes have this name: {name}"
+    if "|" in link or "]" in link:
+        return f"'|' and ']' are not allowed: {link}"
+    if not anchor:
+        return None
+    if name not in anchors:
+        anchors[name] = find_anchors(read_note(found[0]))
+    if anchor.startswith("^"):
+        return None if anchor[1:] in anchors[name].blocks else f"block ID not found: {link}"
+    if normalize_heading(anchor) not in anchors[name].headings:
+        return f"heading not found: {link}"
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -217,18 +253,15 @@ def load_glossary(path: Path, notes: dict[str, list[Path]]) -> Glossary:
 
 def code_lines(lines: list[str]) -> list[bool]:
     """Mark the lines that belong to fenced code blocks."""
-    result, fence = [], None
+    result: list[bool] = []
+    fence = ""  # the characters that opened the current block
     for line in lines:
         match = FENCE.match(line)
-        if fence is None:
-            if match:
-                fence = match[1]
-            result.append(match is not None)
-        else:
-            result.append(True)
-            closes = match and match[1][0] == fence[0] and len(match[1]) >= len(fence)
-            if closes and not match[2].strip():
-                fence = None
+        result.append(bool(fence or match))
+        if match and not fence:
+            fence = match[1]
+        elif match and match[1].startswith(fence) and not match[2].strip():
+            fence = ""
     return result
 
 
@@ -237,15 +270,13 @@ def is_acronym(phrase: str) -> bool:
     return phrase.isupper() or (len(phrase) > 2 and phrase[:-1].isupper() and phrase[-1] == "s")
 
 
-def build_matcher(entries: list[Entry]) -> tuple[re.Pattern | None, dict[str, int]]:
+def build_matcher(entries: list[Entry]) -> tuple[re.Pattern[str] | None, dict[str, int]]:
     """Return one pattern for all phrases and the entry of each phrase."""
     owner = {p.casefold(): i for i, entry in enumerate(entries) for p in entry.phrases}
     phrases = sorted((p for entry in entries for p in entry.phrases), key=len, reverse=True)
     if not phrases:
         return None, owner
-    options = "|".join(
-        re.escape(p) if is_acronym(p) else f"(?i:{re.escape(p)})" for p in phrases
-    )
+    options = "|".join(re.escape(p) if is_acronym(p) else f"(?i:{re.escape(p)})" for p in phrases)
     # A hyphen also counts as part of a word: no link in "non-functional".
     return re.compile(rf"(?<![\w-])(?:{options})(?![\w-])"), owner
 
@@ -261,56 +292,65 @@ def existing_links(text: str, entries: list[Entry], owner: dict[str, int]) -> se
         candidates = by_target.get(target, [])
         if len(candidates) == 1:
             done.add(candidates[0])
-        elif (index := owner.get(alias.casefold())) in candidates:
-            # Several entries share this target, so the link text decides.
-            done.add(index)
+        else:  # several entries may share this target, then the link text decides
+            done |= {owner.get(alias.casefold(), -1)} & set(candidates)
     return done
+
+
+class Linker:
+    """Links the first occurrence of every entry in one note."""
+
+    def __init__(self, text: str, note: str, entries: list[Entry]) -> None:
+        self.entries = entries
+        self.pattern, self.owner = build_matcher(entries)
+        self.done = existing_links(text, entries, self.owner)
+        self.done |= {i for i, entry in enumerate(entries) if entry.note == note}
+        self.changes: list[Change] = []
+
+    def link_line(self, line: str, number: int) -> str:
+        """Link the terms in a line, but leave its protected parts as they are."""
+        parts, position = [], 0
+        for protected in PROTECTED.finditer(line):
+            parts.append(self.link_text(line, position, protected.start(), number))
+            parts.append(protected[0])
+            position = protected.end()
+        parts.append(self.link_text(line, position, len(line), number))
+        return "".join(parts)
+
+    def link_text(self, line: str, start: int, end: int, number: int) -> str:
+        separator = "\\|" if line.lstrip(" >").startswith("|") else "|"
+
+        def link(match: re.Match[str]) -> str:
+            # A longer phrase that is already done still shields the shorter
+            # ones inside it, because the pattern has consumed all of it.
+            phrase = match[0]
+            index = self.owner[phrase.casefold()]
+            if index in self.done:
+                return phrase
+            self.done.add(index)
+            target = self.entries[index].target
+            self.changes.append(Change(number, phrase, target))
+            return f"[[{target}{separator}{phrase}]]"
+
+        text = line[start:end]
+        return self.pattern.sub(link, text) if self.pattern else text
 
 
 def add_links(text: str, note: str, entries: list[Entry]) -> tuple[str, list[Change]]:
     """Link the first occurrence of every entry. Expects text without the block."""
-    pattern, owner = build_matcher(entries)
-    if pattern is None:
-        return text, []
-    done = existing_links(text, entries, owner)
-    done |= {i for i, entry in enumerate(entries) if entry.note == note}
-    changes: list[Change] = []
-
+    linker = Linker(text, note, entries)
     frontmatter = FRONTMATTER.match(text.replace("\r\n", "\n"))
     first_line = frontmatter[0].count("\n") if frontmatter else 0
     lines = text.splitlines(keepends=True)
     is_code = code_lines(lines)
+    for index, line in enumerate(lines):
+        if index >= first_line and not is_code[index] and not is_skipped(line):
+            lines[index] = linker.link_line(line, index + 1)
+    return "".join(lines), linker.changes
 
-    for number, line in enumerate(lines):
-        if (
-            number < first_line
-            or is_code[number]
-            or HEADING.match(line)
-            or line.lstrip(" >-").startswith(FIGURE_TEXT)
-        ):
-            continue
-        separator = "\\|" if line.lstrip(" >").startswith("|") else "|"
 
-        def link(match: re.Match) -> str:
-            # A longer phrase that is already done still shields the shorter
-            # ones inside it, because the pattern has consumed all of it.
-            index = owner[match[0].casefold()]
-            if index in done:
-                return match[0]
-            done.add(index)
-            target = entries[index].target
-            changes.append(Change(number + 1, match[0], target))
-            return f"[[{target}{separator}{match[0]}]]"
-
-        parts, position = [], 0
-        for protected in PROTECTED.finditer(line):
-            parts.append(pattern.sub(link, line[position : protected.start()]))
-            parts.append(protected[0])
-            position = protected.end()
-        parts.append(pattern.sub(link, line[position:]))
-        lines[number] = "".join(parts)
-
-    return "".join(lines), changes
+def is_skipped(line: str) -> bool:
+    return HEADING.match(line) is not None or line.lstrip(" >-").startswith(FIGURE_TEXT)
 
 
 def readings_block(note: str, entries: list[Entry]) -> str:
@@ -386,7 +426,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.write:
             path.write_bytes(new_text.encode("utf-8"))
 
-    print(f"\n{links} new links, {changed} of {len(sources)} notes {'changed' if args.write else 'to change'}.")
+    status = "changed" if args.write else "to change"
+    print(f"\n{links} new links, {changed} of {len(sources)} notes {status}.")
     if changed and not args.write:
         print("This was a preview. Run again with --write to change the notes.")
     return 0

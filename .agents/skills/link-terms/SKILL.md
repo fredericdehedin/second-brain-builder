@@ -1,26 +1,26 @@
 ---
 name: link-terms
-description: Link terms in the slide decks of the Obsidian vault to the notes that explain them, using the glossary private/link_terms.toml. Use when new slides or readings were added, when the user wants to add, change or refresh links between notes, or after pdf_to_md.py --force removed the links.
+description: Link terms in the slide decks of the Obsidian vault to the notes that explain them, using the glossary private/link_terms.toml. Use when new slides or readings were added, when the user wants to add, change or refresh links between notes, or after pdf-to-md --force removed the links.
 ---
 
 # Link terms between course notes
 
-`scripts/link_terms.py` inserts the links. `private/link_terms.toml` decides which terms link where. The script only reads the glossary, so new slides need new entries first.
+The command `link-terms` inserts the links. `private/link_terms.toml` decides which terms link where. The command only reads the glossary, so new slides need new entries first.
 
 Run all commands from the project root. The notes, PDFs and glossary are in `private/`, a separate private Git repository. Never add its content to the public repository in the project root.
 
 ## Rules
 
-- Change notes only through the script, and only after the user has approved the preview.
+- Change notes only through the command, and only after the user has approved the preview.
 - Only slide decks belong in `sources`. Readings in `Deepen Your Understanding ...` are link targets only and are never changed. Answers, Instructions and exercises are left out too, unless the user asks for them.
-- Never run `pdf_to_md.py --force` unless the user asks for it. It overwrites notes, including their links and the user's edits.
+- Never run `pdf-to-md --force` unless the user asks for it. It overwrites notes, including their links and the user's edits.
 
 ## Steps
 
 1. **Convert new PDFs**, if there are any in `private/checkin/`. Existing notes are skipped:
 
    ```shell
-   uv run scripts/pdf_to_md.py
+   uv run pdf-to-md
    ```
 
 2. **Find what is new.** Compare the notes in `private/my-second-brain/` with `sources` and the targets in the glossary. If nothing is new and the user only wants to refresh the links, go to step 5.
@@ -44,7 +44,7 @@ Run all commands from the project root. The notes, PDFs and glossary are in `pri
 5. **Preview.** This changes nothing. If errors are reported, fix the glossary:
 
    ```shell
-   uv run scripts/link_terms.py
+   uv run link-terms
    ```
 
    Look at the lines it lists. Point out links where the word has a different meaning, then ask the user to approve.
@@ -54,8 +54,8 @@ Run all commands from the project root. The notes, PDFs and glossary are in `pri
 7. **Write and check.** The second command must report `0 new links`:
 
    ```shell
-   uv run scripts/link_terms.py --write
-   uv run scripts/link_terms.py
+   uv run link-terms --write
+   uv run link-terms
    ```
 
 8. **Report** the number of links, the changed decks and anything left out.

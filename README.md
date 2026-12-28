@@ -13,7 +13,7 @@ It works for any course. No course material is included, so bring your own PDFs.
 | Read and search the notes | [Use the notes](#use-the-notes) |
 | Add new slides or readings | [Add new material](#add-new-material) |
 | Understand what is stored where | [Repository structure](#repository-structure) |
-| Change the scripts or glossary | [Reference](#reference) |
+| Change the tools or glossary | [Reference](#reference) |
 
 ## Repository structure
 
@@ -27,8 +27,8 @@ flowchart LR
         vault["private/my-second-brain/<br/>Obsidian vault"]
     end
     subgraph public["Public repository: tools"]
-        convert["pdf_to_md.py"]
-        link["link_terms.py"]
+        convert["pdf-to-md"]
+        link["link-terms"]
         skill["/link-terms skill"]
     end
     pdfs --> convert -->|writes notes| vault
@@ -39,7 +39,7 @@ flowchart LR
 
 If you only have the public repository, create `private/checkin/` and `private/link_terms.toml` yourself. The vault is created by the first conversion. The glossary format is described in [Add material by hand](#add-material-by-hand).
 
-Commit changes to the scripts in the project root, and changes to the notes or the glossary in `private/`.
+Commit changes to the tools in the project root, and changes to the notes or the glossary in `private/`.
 
 ## Use the notes
 
@@ -76,7 +76,7 @@ No Claude Code? See [Add material by hand](#add-material-by-hand).
 
 - **Commit first**, so that you can undo any change to the notes.
 - **Check the preview** for words that mean something else in that context.
-- **Scanned German PDFs:** set `OCR_LANGUAGE` to `deu` in `scripts/pdf_to_md.py` and run `brew install tesseract-lang`. The default is English.
+- **Scanned German PDFs:** set `OCR_LANGUAGE` to `deu` in `src/second_brain/config.py` and run `brew install tesseract-lang`. The default is English.
 - **Avoid `--force`:** it overwrites notes, including your own edits and links. If you need it, limit it with `--only <text>` and run `/link-terms` afterwards.
 - **Compare complex slides with the PDF:** text placed side by side can end up in a different order.
 
@@ -89,7 +89,7 @@ Run all commands from the project root.
 1. Put the PDFs into `private/checkin/` as described [above](#add-new-material), then convert them. Existing notes are skipped:
 
    ```shell
-   uv run scripts/pdf_to_md.py
+   uv run pdf-to-md
    ```
 
 2. In `private/link_terms.toml`, add the name of each new slide deck to `sources`, without `.md`. Do not add readings.
@@ -109,20 +109,20 @@ Run all commands from the project root.
 4. Preview the links. This changes nothing:
 
    ```shell
-   uv run scripts/link_terms.py
+   uv run link-terms
    ```
 
 5. Write the links into the notes:
 
    ```shell
-   uv run scripts/link_terms.py --write
+   uv run link-terms --write
    ```
 
-### Convert PDFs: `pdf_to_md.py`
+### Convert PDFs: `pdf-to-md`
 
 Converts the PDFs in `private/checkin/` to Markdown notes in `private/my-second-brain/`. Subfolders stay the same, and headings, lists, tables, links and images are carried over.
 
-[uv](https://docs.astral.sh/uv/) runs the script and downloads its only Python library, PyMuPDF. [Tesseract](https://github.com/tesseract-ocr/tesseract) reads scanned pages (OCR).
+[uv](https://docs.astral.sh/uv/) runs the command and downloads the only Python library it needs, PyMuPDF. [Tesseract](https://github.com/tesseract-ocr/tesseract) reads scanned pages (OCR).
 
 #### Options
 
@@ -131,16 +131,18 @@ Converts the PDFs in `private/checkin/` to Markdown notes in `private/my-second-
 | `--only A13-Tactics` | Convert only PDFs whose path contains this text |
 | `--force` | Convert again. **Overwrites existing notes, including your own edits and links** |
 | `--src`, `--dst` | Use other folders for a single run |
+| `--jobs 8` | Convert this many PDFs at the same time |
 | `--help` | Show all options |
 
-Constants at the top of the script:
+Settings in `src/second_brain/config.py`, which explains each value:
 
 | Constant | Meaning | Default |
 | --- | --- | --- |
 | `SOURCE_DIR` | Folder with the PDFs | `private/checkin` |
-| `TARGET_DIR` | Folder for the notes, created if missing | `private/my-second-brain` |
+| `VAULT_DIR` | Folder for the notes, created if missing | `private/my-second-brain` |
 | `FIGURE_SCALE` | Image resolution (2.0 = 144 dpi) | `2.0` |
 | `OCR_LANGUAGE` | Tesseract language | `eng` |
+| `PARALLEL_JOBS` | Number of PDFs converted at the same time | `4` |
 
 #### Output
 
@@ -159,21 +161,37 @@ private/my-second-brain/<folder>/assets/<name>/slide-07-1.png
 - Text placed side by side on a slide can end up in a different order.
 - OCR text can contain recognition errors, and figures on fully scanned pages are not extracted.
 
-### Link terms: `link_terms.py`
+### Link terms: `link-terms`
 
-Links terms in the slide decks to the slide or reading that explains them. The glossary `private/link_terms.toml` lists the terms, their targets and the decks to change. You edit this file; the script only reads it.
+Links terms in the slide decks to the slide or reading that explains them. The glossary `private/link_terms.toml` lists the terms, their targets and the decks to change. You edit this file; the command only reads it.
 
-- Only the first occurrence of a term in each deck is linked. Running the script again adds only what is missing.
+- Only the first occurrence of a term in each deck is linked. Running the command again adds only what is missing.
 - Readings are never changed. They are listed under "Related Readings" at the end of the deck that explains the term.
 - Removing or changing a glossary entry does not remove links that are already in the notes.
-- If the glossary contains a mistake, such as a heading that does not exist, the script lists it and changes nothing.
+- If the glossary contains a mistake, such as a heading that does not exist, the command lists it and changes nothing.
 
 ### The `/link-terms` skill
 
 The skill is stored in `.agents/skills/link-terms/SKILL.md`. `.claude/skills/link-terms` is a link to that folder, because Claude Code looks for skills there. Edit the file in `.agents`, and keep the link.
 
-### Tests
+### Code structure
+
+`link-terms` is one module, `src/second_brain/link_terms.py`. `pdf-to-md` is a pipeline in `src/second_brain/pdf/`: each step takes the result of the one before.
+
+```mermaid
+flowchart LR
+    reader["reader<br/>+ ocr"] --> cleanup["cleanup<br/>headers, footers"] --> analysis["analysis<br/>titles, headings"] --> layout["layout<br/>figures, tables,<br/>reading order"] --> blocks["blocks<br/>paragraphs, lists"] --> markdown
+```
+
+`pipeline.py` connects the steps, `model.py` defines the data they exchange, and `profile.py` holds the rules that differ between slide decks and documents.
+
+### Tests and checks
 
 ```shell
-uv run --with pytest --with pymupdf pytest tests
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+uv run mypy
 ```
+
+GitHub Actions runs the same checks on every push to `main` and on pull requests.

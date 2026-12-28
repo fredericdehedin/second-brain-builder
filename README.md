@@ -1,0 +1,179 @@
+# From course PDFs to linked notes
+
+Turn slides and readings into one searchable Obsidian vault. Terms such as *quality attribute* or *ATAM* link straight to the slide that explains them.
+
+Built for the CAS Software Architecture. The course material itself is not public, so bring your own PDFs.
+
+| I want to... | Go to |
+| --- | --- |
+| Read and search the notes | [Use the notes](#use-the-notes) |
+| Add new slides or readings | [Add new material](#add-new-material) |
+| Understand what is stored where | [Repository structure](#repository-structure) |
+| Change the scripts or glossary | [Reference](#reference) |
+
+## Repository structure
+
+The tools are public. The course material and everything derived from it stay in a separate private repository, which sits in the `private/` folder. Git ignores that folder here.
+
+```mermaid
+flowchart LR
+    subgraph private["Private repository: content"]
+        pdfs["private/checkin/<br/>course PDFs"]
+        glossary["private/link_terms.toml<br/>glossary"]
+        vault["private/Software Architecture/<br/>Obsidian vault"]
+    end
+    subgraph public["Public repository: tools"]
+        convert["pdf_to_md.py"]
+        link["link_terms.py"]
+        skill["/link-terms skill"]
+    end
+    pdfs --> convert -->|writes notes| vault
+    glossary --> link -->|adds links| vault
+    skill -.->|runs| convert
+    skill -.->|runs| link
+```
+
+If you only have the public repository, create `private/checkin/` and `private/link_terms.toml` yourself. The vault is created by the first conversion. The glossary format is described in [Add material by hand](#add-material-by-hand).
+
+Commit changes to the scripts in the project root, and changes to the notes or the glossary in `private/`.
+
+## Use the notes
+
+1. In [Obsidian](https://obsidian.md), choose **Open folder as vault** and select `private/Software Architecture/`.
+2. Search for a term, or start with a slide deck such as `A13-Tactics`.
+3. Follow the links to the explanation. **Related Readings** at the end of a deck takes you deeper.
+
+## Add new material
+
+Install the tools once (macOS):
+
+```shell
+brew install uv tesseract
+```
+
+1. Put the PDFs into a subfolder of `private/checkin/`, for example `private/checkin/M4-A18 Topic/`. Papers and book chapters go into its subfolder `Deepen Your Understanding ...`, so that they are treated as readings.
+2. Start Claude Code in the project root and type:
+
+   ```text
+   /link-terms
+   ```
+
+   It converts the new PDFs and suggests new terms for the glossary.
+
+3. Review the suggested terms.
+4. Review the preview of the links and approve it. Only then are links added to the notes.
+5. Check the links in Obsidian and commit the changes in `private/`.
+
+You can add a request, for example `/link-terms only refresh the links, no new terms`.
+
+No Claude Code? See [Add material by hand](#add-material-by-hand).
+
+## Get the best results
+
+- **Commit first**, so that you can undo any change to the notes.
+- **Check the preview** for words that mean something else in that context.
+- **Scanned German PDFs:** set `OCR_LANGUAGE` to `deu` in `scripts/pdf_to_md.py` and run `brew install tesseract-lang`. The default is English.
+- **Avoid `--force`:** it overwrites notes, including your own edits and links. If you need it, limit it with `--only <text>` and run `/link-terms` afterwards.
+- **Compare complex slides with the PDF:** text placed side by side can end up in a different order.
+
+## Reference
+
+### Add material by hand
+
+Run all commands from the project root.
+
+1. Put the PDFs into `private/checkin/` as described [above](#add-new-material), then convert them. Existing notes are skipped:
+
+   ```shell
+   uv run scripts/pdf_to_md.py
+   ```
+
+2. In `private/link_terms.toml`, add the name of each new slide deck to `sources`, without `.md`. Do not add readings.
+3. Add an entry for each new term:
+
+   ```toml
+   sources = ["Name of a slide deck"]  # once, at the top of the file
+
+   [[link]]
+   phrases = ["sensitivity point", "sensitivity points"]
+   target = "A17-Architecture Review using ATAM#Sensitivity Point"
+   see_also = ["Name of a reading"]  # optional
+   ```
+
+   The target is `note`, `note#heading` or `note#^block-id`. Leave out `:` in headings.
+
+4. Preview the links. This changes nothing:
+
+   ```shell
+   uv run scripts/link_terms.py
+   ```
+
+5. Write the links into the notes:
+
+   ```shell
+   uv run scripts/link_terms.py --write
+   ```
+
+### Convert PDFs: `pdf_to_md.py`
+
+Converts the PDFs in `private/checkin/` to Markdown notes in `private/Software Architecture/`. Subfolders stay the same, and headings, lists, tables, links and images are carried over.
+
+[uv](https://docs.astral.sh/uv/) runs the script and downloads its only Python library, PyMuPDF. [Tesseract](https://github.com/tesseract-ocr/tesseract) reads scanned pages (OCR).
+
+#### Options
+
+| Option | Effect |
+| --- | --- |
+| `--only A13-Tactics` | Convert only PDFs whose path contains this text |
+| `--force` | Convert again. **Overwrites existing notes, including your own edits and links** |
+| `--src`, `--dst` | Use other folders for a single run |
+| `--help` | Show all options |
+
+Constants at the top of the script:
+
+| Constant | Meaning | Default |
+| --- | --- | --- |
+| `SOURCE_DIR` | Folder with the PDFs | `private/checkin` |
+| `TARGET_DIR` | Folder for the notes, created if missing | `private/Software Architecture` |
+| `FIGURE_SCALE` | Image resolution (2.0 = 144 dpi) | `2.0` |
+| `OCR_LANGUAGE` | Tesseract language | `eng` |
+
+#### Output
+
+```text
+private/checkin/<folder>/<name>.pdf
+private/Software Architecture/<folder>/<name>.md
+private/Software Architecture/<folder>/assets/<name>/slide-07-1.png
+```
+
+- **Slides:** each slide becomes a section with its title as heading. Slides without a title are called `Slide N`.
+- **Figures:** pictures and diagrams are cropped out as PNG files. Labels inside diagrams are also listed as text, so that search finds them.
+- **Footers, page numbers and repeated logos** are left out.
+
+#### Known limits
+
+- Text placed side by side on a slide can end up in a different order.
+- OCR text can contain recognition errors, and figures on fully scanned pages are not extracted.
+
+### Link terms: `link_terms.py`
+
+Links terms in the slide decks to the slide or reading that explains them. The glossary `private/link_terms.toml` lists the terms, their targets and the decks to change. You edit this file; the script only reads it.
+
+- Only the first occurrence of a term in each deck is linked. Running the script again adds only what is missing.
+- Readings are never changed. They are listed under "Related Readings" at the end of the deck that explains the term.
+- Removing or changing a glossary entry does not remove links that are already in the notes.
+- If the glossary contains a mistake, such as a heading that does not exist, the script lists it and changes nothing.
+
+### The `/link-terms` skill
+
+The skill is stored in `.agents/skills/link-terms/SKILL.md`. `.claude/skills/link-terms` is a link to that folder, because Claude Code looks for skills there. Edit the file in `.agents`, and keep the link.
+
+### Tests
+
+```shell
+uv run --with pytest --with pymupdf pytest tests
+```
+
+## License
+
+[MIT](LICENSE)

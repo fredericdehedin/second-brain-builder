@@ -1,0 +1,29 @@
+# Course content: a separate private repository, never published here
+/private/
+
+# Safety net: content in its former places
+/checkin/
+/Software Architecture/
+/scripts/link_terms.toml
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Personal settings and secrets
+.claude/settings.local.json
+.mcp.json
+.env
+.env.*
+!.env.example
+
+# IDE
+/.idea/
+*.iml
+
+# Operating system
+.DS_Store
+Thumbs.db

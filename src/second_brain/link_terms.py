@@ -145,6 +145,8 @@ def load_glossary(path: Path, notes: Notes) -> Glossary:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise GlossaryError(f"Glossary not found: {path}") from None
+    except UnicodeDecodeError as error:
+        raise GlossaryError(f"{path.name} is not saved as UTF-8: {error}") from None
     except tomllib.TOMLDecodeError as error:
         raise GlossaryError(f"{path.name} is not valid TOML: {error}") from None
     glossary, errors = parse_glossary(data)
@@ -157,6 +159,10 @@ def load_glossary(path: Path, notes: Notes) -> Glossary:
 def parse_glossary(data: dict[str, Any]) -> tuple[Glossary, list[str]]:
     """Return the usable part of the glossary and the mistakes in its format."""
     errors: list[str] = []
+    if unknown := sorted(set(data) - {"sources", "link"}):
+        errors.append(f"unknown setting: {', '.join(unknown)}")
+    if "link" not in data:  # going on would remove all Related Readings
+        errors.append("link: add at least one [[link]] entry")
     sources = data.get("sources")
     if not is_text_list(sources):
         errors.append("sources: must be a list of note names")

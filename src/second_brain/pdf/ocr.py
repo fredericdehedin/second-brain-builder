@@ -39,7 +39,8 @@ def ocr_lines(source: pymupdf.Page) -> list[Line]:
                 env={**os.environ, "OMP_THREAD_LIMIT": "1"},
             ).stdout
         except subprocess.CalledProcessError as error:
-            raise OcrError(str(error)) from error
+            message = " ".join(error.stderr.split())
+            raise OcrError(message or str(error)) from error
     return parse_tesseract_tsv(tsv, POINTS_PER_INCH / OCR_DPI)
 
 

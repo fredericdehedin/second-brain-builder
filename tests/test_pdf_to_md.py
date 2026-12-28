@@ -4,6 +4,7 @@ Run: uv run pytest
 All PDFs are created here; no course material is needed.
 """
 
+import os
 import re
 import shutil
 from urllib.parse import unquote
@@ -11,7 +12,8 @@ from urllib.parse import unquote
 import pymupdf
 import pytest
 
-from second_brain.pdf import cli, layout
+from second_brain.pdf import cli, layout, ocr
+from second_brain.pdf.cli import convert_safely
 from second_brain.pdf.inline import join_runs, render_runs
 from second_brain.pdf.model import ExternalLink, Line, Page, Run
 from second_brain.pdf.pipeline import convert_pdf
@@ -401,6 +403,13 @@ def test_scanned_page_is_read_by_ocr(convert):
     assert "![" not in markdown
 
 
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract is not installed")
+def test_ocr_error_names_the_cause(monkeypatch):
+    monkeypatch.setattr(ocr, "OCR_LANGUAGE", "missing_language")
+    with pytest.raises(ocr.OcrError, match="Failed loading language"):
+        ocr.ocr_lines(Pdf(PAPER).add_page().page)
+
+
 def test_broken_encoding_is_detected():
     page = pymupdf.open().new_page()
     info = Page(1, page.rect)
@@ -483,3 +492,20 @@ def test_broken_pdf_does_not_stop_the_others(folders, capsys):
     assert (folders[1] / "good.md").is_file()
     assert not (folders[1] / "bad.md").exists()
     assert "bad.pdf" in capsys.readouterr().err
+
+
+def crash_on_bad_pdf(job):
+    """Runs in a worker process and ends it like a crash inside MuPDF."""
+    if job.pdf.stem == "bad":
+        os._exit(1)
+    return convert_safely(job)
+
+
+def test_crashed_process_is_reported(folders, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "convert_safely", crash_on_bad_pdf)
+    for name in ("bad", "good"):
+        deck().save(folders[0] / f"{name}.pdf")
+    assert run(folders, "--jobs", "2") == 1
+    output = capsys.readouterr()
+    assert "FAIL  bad.pdf: not converted" in output.err
+    assert "failed" in output.out  # the summary is still printed

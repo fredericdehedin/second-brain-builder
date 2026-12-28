@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import quote
 
 from second_brain.pdf.inline import collapse
@@ -52,7 +52,7 @@ class Context:
         return f"{self.profile.unit}-{page:0{digits}d}-{figure}.png"
 
 
-def analyse(pages: list[Page], toc: list[list], profile: Profile) -> Context:  # type: ignore[type-arg]
+def analyse(pages: list[Page], toc: list[list[Any]], profile: Profile) -> Context:
     linked = {
         placed.link.page
         for page in pages

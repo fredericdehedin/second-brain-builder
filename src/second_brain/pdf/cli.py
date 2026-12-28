@@ -15,6 +15,7 @@ import argparse
 import sys
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -60,9 +61,13 @@ def run_all(jobs: list[Job], workers: int) -> Iterator[Result]:
         return
     longest_first = sorted(jobs, key=lambda job: -job.pdf.stat().st_size)
     with ProcessPoolExecutor(min(workers, len(jobs))) as pool:
-        futures = [pool.submit(convert_safely, job) for job in longest_first]
+        futures = {pool.submit(convert_safely, job): job for job in longest_first}
         for future in as_completed(futures):
-            yield future.result()
+            try:
+                yield future.result()
+            except BrokenProcessPool:  # ends the pool, so all unfinished files fail
+                message = "not converted, because a conversion process crashed"
+                yield Result(futures[future].pdf, message)
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:

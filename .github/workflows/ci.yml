@@ -11,9 +11,15 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]  # oldest supported and latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - run: uv sync --locked
       - run: uv run ruff check

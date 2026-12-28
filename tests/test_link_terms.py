@@ -213,6 +213,8 @@ def test_duplicate_note_names_are_an_error(vault, capsys):
     ("glossary", "message"),
     [
         ('sources = ["Deck"]\n[link]\nphrases = ["tactic"]\ntarget = "Target"', "[[link]]"),
+        ('sources = ["Deck"]\n[[links]]\nphrases = ["tactic"]', "unknown setting: links"),
+        ('sources = ["Deck"]', "link: add at least one"),
         ('sources = ["Deck"]\nlink = ["tactic"]', "link 1: must be"),
         ('sources = ["Deck"]\n[[link]]\nphrases = "tactic"', "link 1: phrases"),
         ('sources = "Deck"', "sources: must be a list"),
@@ -222,3 +224,18 @@ def test_duplicate_note_names_are_an_error(vault, capsys):
 def test_malformed_glossary_is_explained(vault, capsys, glossary, message):
     assert run(vault, glossary, "--write") == 1
     assert message in capsys.readouterr().err
+
+
+def test_misspelled_link_section_keeps_the_readings(vault):
+    run(vault, GLOSSARY, "--write")
+    before = contents(vault)
+    assert b"[[Book#^page-7]]" in before["Target.md"]
+    assert run(vault, GLOSSARY.replace("[[link]]", "[[links]]"), "--write") == 1
+    assert contents(vault) == before
+
+
+def test_glossary_in_another_encoding_is_explained(vault, capsys):
+    path = vault.parent / "glossary.toml"
+    path.write_bytes('sources = ["Übung"]'.encode("latin-1"))
+    assert link_terms.main(["--vault", str(vault), "--glossary", str(path)]) == 1
+    assert "not saved as UTF-8" in capsys.readouterr().err

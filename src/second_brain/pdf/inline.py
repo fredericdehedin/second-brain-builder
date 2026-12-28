@@ -46,17 +46,15 @@ def escape_plain(text: str) -> str:
 
 
 def link_target(link: Link, references: References) -> str:
-    """Return the Markdown target, or "" for a page that has no anchor."""
+    """Return the Markdown target. Every linked page has a reference."""
     if isinstance(link, PageLink):
-        return references.get(link.page, "")
+        return references[link.page]
     return quote(link.uri, safe="/:?#[]@!$&'*+,;=%~-._")
 
 
 def bare_link(link: Link, references: References) -> str:
     """Render a link that has no text of its own."""
     target = link_target(link, references)
-    if not target:
-        return ""
     if isinstance(link, PageLink):
         return f"[Go to page {link.page}]({target})"
     return f"Link: <{target}>" if target.startswith("http") else f"[{escape(link.uri)}]({target})"

@@ -12,7 +12,7 @@ from pathlib import Path
 import pymupdf
 
 from second_brain.config import OCR_DPI, OCR_LANGUAGE
-from second_brain.pdf.model import Line, Rect, Run
+from second_brain.pdf.core.model import Line, Rect, Run
 
 POINTS_PER_INCH = 72
 MIN_CONFIDENCE = 30  # percent

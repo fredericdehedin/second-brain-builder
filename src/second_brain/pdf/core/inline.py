@@ -8,7 +8,7 @@ from itertools import groupby
 from typing import TypeAlias
 from urllib.parse import quote
 
-from second_brain.pdf.model import ExternalLink, Line, Link, PageLink, Run
+from second_brain.pdf.core.model import ExternalLink, Line, Link, PageLink, Run
 
 URL = re.compile(r"(?:https?://|www\.)[^\s<>\"“”]+[^\s<>\"“”.,;:!?)\]'’]")
 PRIVATE_USE = {

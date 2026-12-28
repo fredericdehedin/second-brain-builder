@@ -10,8 +10,8 @@ from typing import Any, TypeAlias
 
 import pymupdf
 
-from second_brain.pdf.geometry import in_margin, vertical_overlap
-from second_brain.pdf.model import (
+from second_brain.pdf.core.geometry import in_margin, vertical_overlap
+from second_brain.pdf.core.model import (
     ExternalLink,
     Line,
     Link,
@@ -23,7 +23,7 @@ from second_brain.pdf.model import (
     Run,
     Style,
 )
-from second_brain.pdf.ocr import OcrError, ocr_lines
+from second_brain.pdf.extract.ocr import OcrError, ocr_lines
 
 BULLETS = set("•◦▪▫■□◼◻●○‣⁃➢➤►▶✓✔❑❖·∙⇒→\uf0a7\uf0d8\uf0b7\uf0a8\uf0fc\uf076\uf071\uf06e\uf0e0")
 DASHES = set("–-−")

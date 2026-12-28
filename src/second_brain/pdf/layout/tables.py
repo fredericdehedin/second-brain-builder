@@ -9,16 +9,16 @@ from typing import TypeAlias
 
 import pymupdf
 
-from second_brain.pdf.figures import Shape, cluster
-from second_brain.pdf.geometry import (
+from second_brain.pdf.core.geometry import (
     bounds,
     contains_center,
     in_margin,
     overlaps,
     vertical_overlap,
 )
-from second_brain.pdf.inline import References, join_runs, render_runs
-from second_brain.pdf.model import Drawing, Line, Page, Rect, Run, Table
+from second_brain.pdf.core.inline import References, join_runs, render_runs
+from second_brain.pdf.core.model import Drawing, Line, Page, Rect, Run, Table
+from second_brain.pdf.layout.figures import Shape, cluster
 
 MIN_RULE_LENGTH = 15
 MIN_CELL_WIDTH, MIN_CELL_HEIGHT = 15, 8

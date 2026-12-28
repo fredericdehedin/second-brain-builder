@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from second_brain.pdf.model import Rect
+from second_brain.pdf.core.model import Rect
 
 # Repeated headers and footers are only searched outside of these limits.
 HEADER_BOTTOM = 0.09  # share of the page height

@@ -12,13 +12,15 @@ from urllib.parse import unquote
 import pymupdf
 import pytest
 
-from second_brain.pdf import cli, layout, ocr
+from second_brain.pdf import cli
 from second_brain.pdf.cli import convert_safely
-from second_brain.pdf.inline import join_runs, render_runs
-from second_brain.pdf.model import ExternalLink, Line, Page, Run
+from second_brain.pdf.core.inline import join_runs, render_runs
+from second_brain.pdf.core.model import ExternalLink, Line, Page, Run
+from second_brain.pdf.extract import ocr
+from second_brain.pdf.extract.reader import needs_ocr
+from second_brain.pdf.layout import page_layout
+from second_brain.pdf.layout.tables import TableDetectionError, merge_wrapped_rows
 from second_brain.pdf.pipeline import convert_pdf
-from second_brain.pdf.reader import needs_ocr
-from second_brain.pdf.tables import TableDetectionError, merge_wrapped_rows
 
 SLIDE = (960, 540)
 PAPER = (595, 842)
@@ -382,7 +384,7 @@ def test_failed_table_search_is_reported(convert, monkeypatch):
     def fail(*_):
         raise TableDetectionError("broken page")
 
-    monkeypatch.setattr(layout, "find_tables", fail)
+    monkeypatch.setattr(page_layout, "find_tables", fail)
     markdown, _ = convert(deck().bullet(30, 130, "Still here"))
     assert "- Still here" in markdown
     assert "slide 3: no table search (broken page)" in convert.report.warnings

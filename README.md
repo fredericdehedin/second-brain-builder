@@ -183,7 +183,15 @@ flowchart LR
     reader["reader<br/>+ ocr"] --> cleanup["cleanup<br/>headers, footers"] --> analysis["analysis<br/>titles, headings"] --> layout["layout<br/>figures, tables,<br/>reading order"] --> blocks["blocks<br/>paragraphs, lists"] --> markdown
 ```
 
-`pipeline.py` connects the steps, `model.py` defines the data they exchange, and `profile.py` holds the rules that differ between slide decks and documents.
+| Package | Content |
+| --- | --- |
+| `pdf/` | `cli.py` is the command, `pipeline.py` connects the steps |
+| `pdf/extract/` | Steps 1 to 3: `reader` (with `ocr`), `cleanup`, `analysis` |
+| `pdf/layout/` | Step 4: `page_layout`, which uses `figures`, `tables` and `reading_order` |
+| `pdf/render/` | Steps 5 and 6: `blocks`, `markdown` |
+| `pdf/core/` | Shared by all steps: `model` (the data they exchange), `profile` (rules that differ between slide decks and documents), `geometry`, `inline` |
+
+Imports point in one direction only: `core` knows no other package, and no step imports a later one.
 
 ### Tests and checks
 

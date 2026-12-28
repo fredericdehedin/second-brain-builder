@@ -1,20 +1,22 @@
-"""Tests for scripts/pdf_to_md.py.
+"""Tests for the pdf-to-md command.
 
-Run: uv run --with pytest --with pymupdf pytest tests
+Run: uv run pytest
 All PDFs are created here; no course material is needed.
 """
 
 import re
 import shutil
-import sys
-from pathlib import Path
 from urllib.parse import unquote
 
 import pymupdf
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import pdf_to_md  # noqa: E402
+from second_brain.pdf import cli, layout
+from second_brain.pdf.inline import join_runs, render_runs
+from second_brain.pdf.model import ExternalLink, Line, Page, Run
+from second_brain.pdf.pipeline import convert_pdf
+from second_brain.pdf.reader import needs_ocr
+from second_brain.pdf.tables import TableDetectionError, merge_wrapped_rows
 
 SLIDE = (960, 540)
 PAPER = (595, 842)
@@ -70,7 +72,7 @@ def convert(tmp_path):
     def run(pdf, name="Test Deck"):
         source = pdf.save(tmp_path / "src" / f"{name}.pdf")
         note = tmp_path / "dst" / f"{name}.md"
-        pdf_to_md.convert_pdf(source, note)
+        run.report = convert_pdf(source, note)
         return note.read_text(encoding="utf-8"), note.parent
 
     return run
@@ -94,7 +96,11 @@ def image_paths(markdown, folder):
 def test_every_slide_gets_a_titled_section(convert):
     markdown, _ = convert(deck())
     assert re.findall(r"^#+ .*$", markdown, re.M) == [
-        "# Test Deck", "## Intro 1", "## Intro 2", "## Main Topic"]
+        "# Test Deck",
+        "## Intro 1",
+        "## Intro 2",
+        "## Main Topic",
+    ]
 
 
 def test_nested_bullets_and_wrapped_lines(convert):
@@ -104,9 +110,11 @@ def test_nested_bullets_and_wrapped_lines(convert):
     pdf.bullet(70, 182, "Nested point")
     pdf.bullet(30, 212, "Second point")
     markdown, _ = convert(pdf)
-    assert ("- A first point that is long enough to continue on the following line\n"
-            "    - Nested point\n"
-            "- Second point") in markdown
+    assert (
+        "- A first point that is long enough to continue on the following line\n"
+        "    - Nested point\n"
+        "- Second point"
+    ) in markdown
 
 
 def test_picture_beside_nested_list_does_not_break_it(convert):
@@ -118,13 +126,23 @@ def test_picture_beside_nested_list_does_not_break_it(convert):
 
 
 def test_ordered_list(convert):
-    pdf = deck().text(30, 130, "1.").text(60, 130, "Do this").text(30, 160, "2.").text(60, 160, "Then that")
+    pdf = (
+        deck()
+        .text(30, 130, "1.")
+        .text(60, 130, "Do this")
+        .text(30, 160, "2.")
+        .text(60, 160, "Then that")
+    )
     markdown, _ = convert(pdf)
     assert "1. Do this\n2. Then that" in markdown
 
 
 def test_bold_and_italic(convert):
-    pdf = deck().text(30, 130, "Strong words", font="hebo").text(30, 200, "Slanted words", font="heit")
+    pdf = (
+        deck()
+        .text(30, 130, "Strong words", font="hebo")
+        .text(30, 200, "Slanted words", font="heit")
+    )
     markdown, _ = convert(pdf)
     assert "**Strong words**" in markdown
     assert "*Slanted words*" in markdown
@@ -148,17 +166,24 @@ def paragraph(pdf, x, y, lines, size=10):
 def test_document_headings_and_hyphenation(convert):
     pdf = Pdf(PAPER).add_page()
     pdf.text(70, 80, "Big Heading", 18, "hebo")
-    paragraph(pdf, 70, 120, ["This paragraph explains the important architec-",
-                             "ture of a system and it runs over several lines",
-                             "so that the body size is clear to everybody."])
+    paragraph(
+        pdf,
+        70,
+        120,
+        [
+            "This paragraph explains the important architec-",
+            "ture of a system and it runs over several lines",
+            "so that the body size is clear to everybody.",
+        ],
+    )
     markdown, _ = convert(pdf, "Doc")
     assert "## Big Heading" in markdown
     assert "important architecture of a system" in markdown
 
 
 def test_hyphen_is_kept_for_words_known_with_hyphen():
-    left, right = [pdf_to_md.Run("a trade-")], [pdf_to_md.Run("off here")]
-    joined = pdf_to_md.join_runs(left, right, {"trade-off"})
+    left, right = [Run("a trade-")], [Run("off here")]
+    joined = join_runs(left, right, {"trade-off"})
     assert "".join(r.text for r in joined) == "a trade-off here"
 
 
@@ -198,7 +223,9 @@ def test_footer_page_number_and_logo_are_removed(convert):
 def test_running_title_next_to_page_number_is_removed(convert):
     pdf = Pdf(PAPER)
     for number in (1, 2):
-        pdf.add_page().text(70, 40, f"Chapter title {'AB'[number - 1]}", 9).text(500, 40, str(number), 9)
+        pdf.add_page().text(70, 40, f"Chapter title {'AB'[number - 1]}", 9).text(
+            500, 40, str(number), 9
+        )
         pdf.text(70, 120, f"Body of page {number}.", 10)
     markdown, _ = convert(pdf, "Book")
     assert "Chapter title" not in markdown
@@ -217,21 +244,29 @@ def test_external_link_covers_the_right_words(convert):
 
 def test_wrapped_rows_of_a_light_table_are_joined():
     def line(y, text):
-        return pdf_to_md.Line(pymupdf.Rect(0, y, 50, y + 12), 10, [pdf_to_md.Run(text)])
+        return Line(pymupdf.Rect(0, y, 50, y + 12), 10, [Run(text)])
 
-    rows = [[[line(0, "Response")], [line(0, "first half")]],
-            [[line(13, "measure")], [line(13, "second half")]],
-            [[line(32, "Next")], [line(32, "row")]]]
-    merged = pdf_to_md.merge_wrapped_rows(rows, rules=[])
-    assert [[[l.text for l in cell] for cell in row] for row in merged] == [
-        [["Response", "measure"], ["first half", "second half"]], [["Next"], ["row"]]]
+    rows = [
+        [[line(0, "Response")], [line(0, "first half")]],
+        [[line(13, "measure")], [line(13, "second half")]],
+        [[line(32, "Next")], [line(32, "row")]],
+    ]
+    merged = merge_wrapped_rows(rows, rules=[])
+    assert [[[line.text for line in cell] for cell in row] for row in merged] == [
+        [["Response", "measure"], ["first half", "second half"]],
+        [["Next"], ["row"]],
+    ]
 
 
 def test_link_wrapped_at_a_hyphen_stays_one_link():
     url = "https://example.org/a-b"
-    runs = pdf_to_md.join_runs([pdf_to_md.Run("https://example.org/a", link=url), pdf_to_md.Run("-")],
-                               [pdf_to_md.Run("b", link=url)], set())
-    assert pdf_to_md.render_runs(runs, {}) == f"<{url}>"
+    link = ExternalLink(url)
+    runs = join_runs(
+        [Run("https://example.org/a", link=link), Run("-")],
+        [Run("b", link=link)],
+        set(),
+    )
+    assert render_runs(runs, {}) == f"<{url}>"
 
 
 def test_bold_text_around_a_link(convert):
@@ -270,7 +305,11 @@ def test_internal_link_in_document_has_an_anchor(convert):
 
 
 def test_link_on_picture_is_listed_below_it(convert):
-    pdf = deck().picture((300, 200, 500, 400)).link((300, 200, 500, 400), uri="https://example.org/pic")
+    pdf = (
+        deck()
+        .picture((300, 200, 500, 400))
+        .link((300, 200, 500, 400), uri="https://example.org/pic")
+    )
     markdown, _ = convert(pdf)
     assert re.search(r"!\[.*\]\(.*\)\n\nLink: <https://example.org/pic>", markdown)
 
@@ -324,6 +363,29 @@ def test_ruled_table(convert):
     assert "![" not in markdown
 
 
+def test_rules_without_height_separate_table_rows(convert):
+    pdf = Pdf(PAPER).add_page()
+    for row, (name, role) in enumerate([("Name", "Role"), ("Ann", "Boss"), ("Bob", "Tester")]):
+        y = 100 + row * 16
+        pdf.text(78, y + 12, name, 11).text(228, y + 12, role, 11)
+        pdf.page.draw_line((70, y), (370, y))
+    pdf.page.draw_line((70, 148), (370, 148))
+    for x in (70, 220, 370):
+        pdf.page.draw_line((x, 100), (x, 148))
+    markdown, _ = convert(pdf, "Doc")
+    assert "| Name | Role |\n| --- | --- |\n| Ann | Boss |\n| Bob | Tester |" in markdown
+
+
+def test_failed_table_search_is_reported(convert, monkeypatch):
+    def fail(*_):
+        raise TableDetectionError("broken page")
+
+    monkeypatch.setattr(layout, "find_tables", fail)
+    markdown, _ = convert(deck().bullet(30, 130, "Still here"))
+    assert "- Still here" in markdown
+    assert "slide 3: no table search (broken page)" in convert.report.warnings
+
+
 # --- OCR --------------------------------------------------------------------
 
 
@@ -341,11 +403,11 @@ def test_scanned_page_is_read_by_ocr(convert):
 
 def test_broken_encoding_is_detected():
     page = pymupdf.open().new_page()
-    info = pdf_to_md.Page(1, page.rect)
+    info = Page(1, page.rect)
 
     def with_text(text):
-        info.lines = [pdf_to_md.Line(page.rect, 10, [pdf_to_md.Run(text)])]
-        return pdf_to_md.needs_ocr(page, info)
+        info.lines = [Line(page.rect, 10, [Run(text)])]
+        return needs_ocr(page, info)
 
     assert with_text("wkh txdolwb ri wkh vbvwhp " * 40)
     assert not with_text("the quality of the system " * 40)
@@ -360,7 +422,7 @@ def folders(tmp_path):
 
 
 def run(folders, *options):
-    return pdf_to_md.main(["--src", str(folders[0]), "--dst", str(folders[1]), "--jobs", "1", *options])
+    return cli.main(["--src", str(folders[0]), "--dst", str(folders[1]), "--jobs", "1", *options])
 
 
 def test_subfolders_are_kept_and_target_is_created(folders, capsys):

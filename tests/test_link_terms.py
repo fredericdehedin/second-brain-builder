@@ -1,17 +1,13 @@
-"""Tests for scripts/link_terms.py.
+"""Tests for the link-terms command.
 
-Run: uv run --with pytest --with pymupdf pytest tests
+Run: uv run pytest
 All notes are created here; no course material is needed.
 """
 
-import sys
-from pathlib import Path
-
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import link_terms  # noqa: E402
-from link_terms import Entry  # noqa: E402
+from second_brain import link_terms
+from second_brain.link_terms import Entry
 
 TACTIC = Entry(["tactic", "tactics"], "Target#Tactics")
 ATAM = Entry(["ATAM", "Architecture Tradeoff Analysis Method"], "Target#ATAM")
@@ -185,9 +181,7 @@ def test_only_limits_the_decks(vault):
 def test_windows_line_endings_are_kept(vault):
     (vault / "Deck.md").write_bytes(b"# Deck\r\n\r\nA tactic.\r\n")
     run(vault, GLOSSARY, "--write")
-    assert contents(vault)["Deck.md"] == (
-        b"# Deck\r\n\r\nA [[Target#Step 1 Tactics|tactic]].\r\n"
-    )
+    assert contents(vault)["Deck.md"] == (b"# Deck\r\n\r\nA [[Target#Step 1 Tactics|tactic]].\r\n")
 
 
 def test_all_glossary_errors_are_reported_and_nothing_is_written(vault, capsys):
@@ -213,3 +207,18 @@ def test_duplicate_note_names_are_an_error(vault, capsys):
     (vault / "Readings" / "Target.md").write_text("# Copy\n")
     assert run(vault, GLOSSARY) == 1
     assert "several notes" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("glossary", "message"),
+    [
+        ('sources = ["Deck"]\n[link]\nphrases = ["tactic"]\ntarget = "Target"', "[[link]]"),
+        ('sources = ["Deck"]\nlink = ["tactic"]', "link 1: must be"),
+        ('sources = ["Deck"]\n[[link]]\nphrases = "tactic"', "link 1: phrases"),
+        ('sources = "Deck"', "sources: must be a list"),
+        ('sources = ["Deck"', "not valid TOML"),
+    ],
+)
+def test_malformed_glossary_is_explained(vault, capsys, glossary, message):
+    assert run(vault, glossary, "--write") == 1
+    assert message in capsys.readouterr().err

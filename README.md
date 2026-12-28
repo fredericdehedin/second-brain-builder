@@ -1,6 +1,6 @@
-# From course PDFs to linked notes
+# Second Brain Builder
 
-Turn slides and readings into one searchable Obsidian vault. Terms such as *quality attribute* or *ATAM* link straight to the slide that explains them.
+Turn your course PDFs into a second brain: one searchable Obsidian vault with linked notes. Terms such as *quality attribute* or *ATAM* link straight to the slide that explains them.
 
 It works for any course. No course material is included, so bring your own PDFs.
 

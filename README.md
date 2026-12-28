@@ -173,7 +173,3 @@ The skill is stored in `.agents/skills/link-terms/SKILL.md`. `.claude/skills/lin
 ```shell
 uv run --with pytest --with pymupdf pytest tests
 ```
-
-## License
-
-[MIT](LICENSE)

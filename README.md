@@ -2,7 +2,7 @@
 
 Turn slides and readings into one searchable Obsidian vault. Terms such as *quality attribute* or *ATAM* link straight to the slide that explains them.
 
-Built for the CAS Software Architecture. The course material itself is not public, so bring your own PDFs.
+It works for any course. No course material is included, so bring your own PDFs.
 
 | I want to... | Go to |
 | --- | --- |
@@ -20,7 +20,7 @@ flowchart LR
     subgraph private["Private repository: content"]
         pdfs["private/checkin/<br/>course PDFs"]
         glossary["private/link_terms.toml<br/>glossary"]
-        vault["private/Software Architecture/<br/>Obsidian vault"]
+        vault["private/my-second-brain/<br/>Obsidian vault"]
     end
     subgraph public["Public repository: tools"]
         convert["pdf_to_md.py"]
@@ -39,7 +39,7 @@ Commit changes to the scripts in the project root, and changes to the notes or t
 
 ## Use the notes
 
-1. In [Obsidian](https://obsidian.md), choose **Open folder as vault** and select `private/Software Architecture/`.
+1. In [Obsidian](https://obsidian.md), choose **Open folder as vault** and select `private/my-second-brain/`.
 2. Search for a term, or start with a slide deck such as `A13-Tactics`.
 3. Follow the links to the explanation. **Related Readings** at the end of a deck takes you deeper.
 
@@ -116,7 +116,7 @@ Run all commands from the project root.
 
 ### Convert PDFs: `pdf_to_md.py`
 
-Converts the PDFs in `private/checkin/` to Markdown notes in `private/Software Architecture/`. Subfolders stay the same, and headings, lists, tables, links and images are carried over.
+Converts the PDFs in `private/checkin/` to Markdown notes in `private/my-second-brain/`. Subfolders stay the same, and headings, lists, tables, links and images are carried over.
 
 [uv](https://docs.astral.sh/uv/) runs the script and downloads its only Python library, PyMuPDF. [Tesseract](https://github.com/tesseract-ocr/tesseract) reads scanned pages (OCR).
 
@@ -134,7 +134,7 @@ Constants at the top of the script:
 | Constant | Meaning | Default |
 | --- | --- | --- |
 | `SOURCE_DIR` | Folder with the PDFs | `private/checkin` |
-| `TARGET_DIR` | Folder for the notes, created if missing | `private/Software Architecture` |
+| `TARGET_DIR` | Folder for the notes, created if missing | `private/my-second-brain` |
 | `FIGURE_SCALE` | Image resolution (2.0 = 144 dpi) | `2.0` |
 | `OCR_LANGUAGE` | Tesseract language | `eng` |
 
@@ -142,8 +142,8 @@ Constants at the top of the script:
 
 ```text
 private/checkin/<folder>/<name>.pdf
-private/Software Architecture/<folder>/<name>.md
-private/Software Architecture/<folder>/assets/<name>/slide-07-1.png
+private/my-second-brain/<folder>/<name>.md
+private/my-second-brain/<folder>/assets/<name>/slide-07-1.png
 ```
 
 - **Slides:** each slide becomes a section with its title as heading. Slides without a title are called `Slide N`.

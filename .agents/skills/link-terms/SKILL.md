@@ -23,7 +23,7 @@ Run all commands from the project root. The notes, PDFs and glossary are in `pri
    uv run scripts/pdf_to_md.py
    ```
 
-2. **Find what is new.** Compare the notes in `private/Software Architecture/` with `sources` and the targets in the glossary. If nothing is new and the user only wants to refresh the links, go to step 5.
+2. **Find what is new.** Compare the notes in `private/my-second-brain/` with `sources` and the targets in the glossary. If nothing is new and the user only wants to refresh the links, go to step 5.
 
 3. **Extend the glossary.** Read the new notes, then:
    - add each new slide deck to `sources`

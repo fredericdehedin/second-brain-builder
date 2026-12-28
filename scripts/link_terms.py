@@ -30,7 +30,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONTENT_DIR = PROJECT_ROOT / "private"  # separate repository, ignored by Git here
-VAULT_DIR = CONTENT_DIR / "Software Architecture"
+VAULT_DIR = CONTENT_DIR / "my-second-brain"
 GLOSSARY_FILE = CONTENT_DIR / "link_terms.toml"
 
 READINGS_HEADING = "Related Readings"

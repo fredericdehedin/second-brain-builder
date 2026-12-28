@@ -40,7 +40,7 @@ import pymupdf
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONTENT_DIR = PROJECT_ROOT / "private"  # separate repository, ignored by Git here
 SOURCE_DIR = CONTENT_DIR / "checkin"
-TARGET_DIR = CONTENT_DIR / "Software Architecture"
+TARGET_DIR = CONTENT_DIR / "my-second-brain"
 
 ASSETS_DIR_NAME = "assets"
 FIGURE_SCALE = 2.0  # 2.0 = 144 dpi
